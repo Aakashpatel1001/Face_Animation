@@ -10,7 +10,7 @@ BAYER = np.array(
 ) / 16.0
 
 
-def background_mask(im):
+def background_mask(im, thresh=48):
     """True where the pixel is (probably) background. Flood-fills from the borders."""
     small = im.copy()
     small.thumbnail((320, 320))
@@ -23,7 +23,7 @@ def background_mask(im):
         seeds += [(int(f * (w - 1)), 0), (int(f * (w - 1)), h - 1), (0, int(f * (h - 1))), (w - 1, int(f * (h - 1)))]
     for sd in seeds:
         if small.getpixel(sd) != marker:
-            ImageDraw.floodfill(small, sd, marker, thresh=48)
+            ImageDraw.floodfill(small, sd, marker, thresh=thresh)
     arr = np.asarray(small)
     bg = np.all(arr == np.array(marker), axis=-1)
     m = Image.fromarray((~bg * 255).astype(np.uint8))           # foreground
@@ -43,20 +43,70 @@ def hex_lattice(w, h, s):
     return X[ok], Y[ok], ii[ok], jj[ok]
 
 
+COLOR_THEMES = {
+    "warm": ((1.0, 0.80, 0.70), (1.0, 0.80, 0.70)),
+    "white": ((1.0, 0.97, 0.92), (1.0, 0.97, 0.92)),
+    "cyber": ((0.15, 0.92, 1.0), (1.0, 0.28, 0.82)),
+    "ice": ((0.42, 0.80, 1.0), (0.80, 0.98, 1.0)),
+    "sunset": ((1.0, 0.78, 0.32), (1.0, 0.30, 0.58)),
+    "emerald": ((0.55, 1.0, 0.80), (0.12, 0.85, 0.52)),
+}
+
+
+def _parse_hex_color(value):
+    s = (value or "").strip().lstrip("#")
+    if len(s) == 6:
+        try:
+            return np.array([int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)], np.float32) / 255.0
+        except ValueError:
+            pass
+    return WARM
+
+
+def _theme_colors(mode, col, pts, custom_hex=None):
+    if mode == "photo":
+        c = col / np.maximum(col.max(1, keepdims=True), 0.35)
+        return 0.65 * c + 0.35 * WARM
+    if mode == "custom":
+        rgb = _parse_hex_color(custom_hex)
+        return np.ones_like(col) * rgb
+    if mode == "rainbow":
+        ux = (pts[:, 0] - pts[:, 0].min()) / max(np.ptp(pts[:, 0]), 1e-4)
+        uy = (pts[:, 1] - pts[:, 1].min()) / max(np.ptp(pts[:, 1]), 1e-4)
+        h = (0.65 * ux + 0.35 * (1.0 - uy)) % 1.0
+        h6 = h * 6.0
+        idx = h6.astype(int) % 6
+        f = h6 - np.floor(h6)
+        s = 0.72
+        p, q, t_ = 1.0 - s, 1.0 - s * f, 1.0 - s * (1.0 - f)
+        out = np.zeros_like(col)
+        for k, (r, g, b) in enumerate([(1.0, t_, p), (q, 1.0, p), (p, 1.0, t_), (p, q, 1.0), (t_, p, 1.0), (1.0, p, q)]):
+            sel = idx == k
+            out[sel, 0] = r[sel] if isinstance(r, np.ndarray) else r
+            out[sel, 1] = g[sel] if isinstance(g, np.ndarray) else g
+            out[sel, 2] = b[sel] if isinstance(b, np.ndarray) else b
+        return out
+    top, bot = COLOR_THEMES.get(mode, COLOR_THEMES["warm"])
+    top_a, bot_a = np.array(top, np.float32), np.array(bot, np.float32)
+    uy = (pts[:, 1].max() - pts[:, 1]) / max(np.ptp(pts[:, 1]), 1e-4)
+    return top_a + (bot_a - top_a) * uy[:, None]
+
+
 def build_portrait(path, target_n, args):
     im = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
     im.thumbnail((900, 900), Image.LANCZOS)
 
     # --- find subject --------------------------------------------------------
     mask_img = None
-    if args.bg != "keep":
+    if args.bg in ("auto", "strong", "ai"):
         try:
             if args.bg == "ai":
                 from rembg import remove  # optional, better results
                 cut = remove(im)
                 mask_img = cut.split()[-1]
             else:
-                mask_img = background_mask(im).resize(im.size, Image.BILINEAR)
+                thresh = 72 if args.bg == "strong" else 48
+                mask_img = background_mask(im, thresh=thresh).resize(im.size, Image.BILINEAR)
         except Exception as e:
             print(f"[!] background removal skipped ({e})")
         if mask_img is not None:
@@ -75,9 +125,17 @@ def build_portrait(path, target_n, args):
 
     if mask_img is not None:
         mask = np.asarray(mask_img) > 127
-    else:  # no clean cut-out: use a soft oval so the photo edges don't show as a rectangle
+    elif args.bg == "keep":
+        mask = np.ones((h, w), dtype=bool)
+    elif args.bg == "circle":
         yy, xx = np.mgrid[0:h, 0:w]
-        mask = (((xx - w / 2) / (w / 2)) ** 2 + ((yy - h / 2) / (h / 2)) ** 2) <= 1.0
+        rad = min(w, h) * 0.46
+        mask = ((xx - w / 2) ** 2 + (yy - h / 2) ** 2) <= rad ** 2
+    else:  # center oval or fallback when cutout fails
+        yy, xx = np.mgrid[0:h, 0:w]
+        rx_scale = 0.44 if args.bg == "center" else 0.50
+        ry_scale = 0.47 if args.bg == "center" else 0.50
+        mask = (((xx - w / 2) / (w * rx_scale)) ** 2 + ((yy - h / 2) / (h * ry_scale)) ** 2) <= 1.0
 
     # --- tone: stretch + local contrast so eyes / hair strands pop -----------------------
     lo, hi = np.percentile(lum[mask], (2, 98))
@@ -119,14 +177,7 @@ def build_portrait(path, target_n, args):
     z = -(0.11 * np.sqrt(np.clip(1 - 0.55 * rx ** 2 - 0.35 * ry ** 2, 0, 1)) + 0.035 * tv)
     pts = np.stack([x, y, z], 1).astype(np.float32)
 
-    # colours
-    if args.color == "photo":
-        c = col / np.maximum(col.max(1, keepdims=True), 0.35)
-        c = 0.65 * c + 0.35 * WARM
-    elif args.color == "white":
-        c = np.ones_like(col) * np.array([1.0, 0.97, 0.92], np.float32)
-    else:
-        c = np.ones_like(col) * WARM
+    c = _theme_colors(args.color, col, pts, getattr(args, "custom_color", None))
     bri = 0.45 + 0.55 * np.clip(tv, 0, 1)
     return pts, c.astype(np.float32), bri.astype(np.float32), s_img * sc
 

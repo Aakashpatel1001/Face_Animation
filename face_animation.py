@@ -33,9 +33,11 @@ def parse_args(argv=None):
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--size", default=None, help="WxH, e.g. 1280x720 (wide) or 720x1280 (tall)")
     ap.add_argument("--text", help='optional caption made of lights under the portrait, e.g. --text "AARZOO"')
-    ap.add_argument("--color", choices=["warm", "photo", "white"], default="warm", help="light colours on the portrait")
-    ap.add_argument("--bg", choices=["auto", "ai", "keep"], default="auto",
-                    help="background removal: auto (simple), ai (needs 'pip install rembg'), keep (use whole photo)")
+    ap.add_argument("--color", choices=["warm", "photo", "white", "cyber", "ice", "sunset", "emerald", "rainbow", "custom"],
+                    default="warm", help="light colours on the portrait")
+    ap.add_argument("--custom-color", default="#ffb88c", help="hex color when --color custom is used")
+    ap.add_argument("--bg", choices=["auto", "strong", "center", "circle", "ai", "keep"], default="auto",
+                    help="background removal mode")
     ap.add_argument("--dark-cut", type=float, default=16, help="%% of darkest pixels left empty (0-60). Higher = more contrast")
     ap.add_argument("--invert", action="store_true", help="use if your photo has a bright background / dark subject looks wrong")
     ap.add_argument("--music", help="audio file to play (default: any mp3/wav in this folder)")

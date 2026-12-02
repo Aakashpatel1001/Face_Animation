@@ -55,19 +55,25 @@ def _parse_multipart_fields(content_type, body):
     return fields, filename, payload
 
 
+VALID_COLORS = ("warm", "photo", "white", "cyber", "ice", "sunset", "emerald", "rainbow", "custom")
+VALID_BGS = ("auto", "strong", "center", "circle", "keep")
+
+
 def _parse_args_from_fields(fields):
     color = fields.get("color", "warm")
-    if color not in ("warm", "photo", "white"):
+    if color not in VALID_COLORS:
         color = "warm"
 
     bg = fields.get("bg", "auto")
-    if bg not in ("auto", "ai", "keep"):
+    if bg not in VALID_BGS:
         bg = "auto"
 
+    custom_color = (fields.get("custom_color", "#ffb88c") or "#ffb88c").strip()
+
     try:
-        drones = int(fields.get("drones", 7000))
+        drones = int(fields.get("drones", 8500))
     except ValueError:
-        drones = 7000
+        drones = 8500
     drones = max(2000, min(14000, drones))
 
     try:
@@ -83,6 +89,7 @@ def _parse_args_from_fields(fields):
         drones=drones,
         text=text,
         color=color,
+        custom_color=custom_color,
         bg=bg,
         dark_cut=dark_cut,
         invert=invert,
