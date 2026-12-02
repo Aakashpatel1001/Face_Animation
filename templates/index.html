@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Face Animation - Night Sky Light Show</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #171238 0%, #080718 55%, #03040c 100%);
+      color: #f3f4f8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .container {
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(15, 16, 36, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.55rem;
+      font-weight: 650;
+      text-align: center;
+      letter-spacing: 0.02em;
+    }
+    p.sub {
+      margin: 0 0 18px;
+      color: #b7bdd6;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+    .drop-area {
+      display: block;
+      border: 2px dashed rgba(255, 204, 178, 0.35);
+      border-radius: 12px;
+      padding: 20px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .drop-area:hover,
+    .drop-area.dragover {
+      border-color: #ffccaa;
+      background: rgba(255, 204, 170, 0.06);
+    }
+    .drop-area input[type="file"] { display: none; }
+    .file-name {
+      margin-top: 6px;
+      font-size: 0.84rem;
+      color: #ffccaa;
+      word-break: break-all;
+    }
+    .preview-wrap {
+      margin-top: 14px;
+      display: none;
+      text-align: center;
+    }
+    .preview-wrap img {
+      max-width: 100%;
+      max-height: 180px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .options-grid {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.82rem;
+      color: #c5cbe3;
+    }
+    .field.full { grid-column: 1 / -1; }
+    .field input[type="text"],
+    .field select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(6, 7, 20, 0.85);
+      color: #f3f4f8;
+      font-size: 0.9rem;
+    }
+    .field input[type="range"] {
+      width: 100%;
+      accent-color: #ffb88c;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: #d6dcf2;
+      padding-top: 4px;
+    }
+    .primary-btn {
+      margin-top: 18px;
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ffb88c, #ff8f70);
+      color: #140f1a;
+      transition: opacity 0.2s;
+    }
+    .primary-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .loader-box {
+      display: none;
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 204, 170, 0.25);
+      align-items: center;
+      gap: 12px;
+    }
+    .loader-box.active { display: flex; }
+    .spinner {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      border: 3px solid rgba(255, 204, 170, 0.25);
+      border-top-color: #ffb88c;
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader-text { font-size: 0.88rem; color: #ffe3d3; }
+    .status {
+      margin-top: 12px;
+      min-height: 18px;
+      font-size: 0.88rem;
+      text-align: center;
+    }
+    .status.ok { color: #8ff0a4; }
+    .status.err { color: #ff8a8a; }
+
+    /* Dedicated Video Screen (Theater View) */
+    body.video-mode {
+      padding: 0;
+      overflow: hidden;
+      background: #03040c;
+    }
+    body.video-mode .container {
+      max-width: 100vw;
+      height: 100vh;
+      gap: 0;
+    }
+    body.video-mode .card {
+      display: none;
+    }
+    .stage-card {
+      display: none;
+      width: 100%;
+      height: 100vh;
+      background: #03040c;
+      padding: 12px 16px;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .stage-card.active { display: flex; }
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      background: #03040c;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+    }
+    .stage-wrap:active { cursor: grabbing; }
+    .stage-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .stage-loader {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: radial-gradient(circle at center, #141030 0%, #03040c 100%);
+      z-index: 5;
+    }
+    .stage-loader.active { display: flex; }
+    .stage-loader .spinner {
+      width: 34px;
+      height: 34px;
+      border-width: 3.5px;
+    }
+    .stage-loader .loader-text {
+      font-size: 1rem;
+      color: #ffe3d3;
+    }
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      transition: opacity 0.3s;
+      z-index: 3;
+    }
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .badge {
+      background: rgba(8, 10, 26, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(6px);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      color: #ffe3d3;
+    }
+    .back-btn {
+      pointer-events: auto;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      background: rgba(15, 16, 36, 0.82);
+      color: #f3f4f8;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(6px);
+    }
+    .back-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .stage-wrap:fullscreen {
+      border-radius: 0;
+      width: 100vw;
+      height: 100vh;
+    }
+    .fs-overlay-controls {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(8, 10, 26, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      transition: opacity 0.3s;
+      z-index: 4;
+    }
+    .stage-wrap:fullscreen .fs-overlay-controls { display: flex; }
+    .stage-wrap.idle-fs { cursor: none; }
+    .stage-wrap.idle-fs .hud-top,
+    .stage-wrap.idle-fs .fs-overlay-controls { opacity: 0; }
+
+    .timeline-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: #c5cbe3;
+    }
+    .timeline-row input[type="range"] {
+      flex: 1;
+      accent-color: #ffb88c;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+    }
+    .ctrl-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.09);
+      color: #f3f4f8;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: background 0.15s;
+    }
+    .ctrl-btn:hover { background: rgba(255, 255, 255, 0.18); }
+    .ctrl-btn.active {
+      background: rgba(255, 184, 140, 0.25);
+      border-color: #ffb88c;
+      color: #ffe3d3;
+    }
+    .ctrl-select {
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(15, 16, 36, 0.9);
+      color: #f3f4f8;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 0.84rem;
+    }
+    .hint {
+      margin-top: 8px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: #8f96b3;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Face Animation</h1>
+      <p class="sub">Upload a photo to run the night-sky light show in native HD / Fullscreen</p>
+
+      <form id="uploadForm" action="/upload" method="post" enctype="multipart/form-data">
+        <label class="drop-area" id="dropArea">
+          <div>Click to choose an image or drag &amp; drop</div>
+          <div class="file-name" id="fileName">JPG, PNG, WEBP, BMP, GIF (not saved to project)</div>
+          <input id="photoInput" type="file" name="photo" accept=".jpg,.jpeg,.jfif,.png,.webp,.bmp,.tif,.tiff,.gif,image/*" />
+        </label>
+
+        <div class="preview-wrap" id="previewWrap">
+          <img id="previewImg" alt="Selected preview" />
+        </div>
+
+        <div class="options-grid">
+          <label class="field">
+            <span>Sky Text (optional)</span>
+            <input type="text" id="textInput" name="text" maxlength="32" placeholder="e.g. AARZOO" />
+          </label>
+          <label class="field">
+            <span>Light Color Theme</span>
+            <select id="colorSelect" name="color">
+              <option value="warm" selected>Warm Gold</option>
+              <option value="photo">Photo Colors</option>
+              <option value="white">Pure White</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Light Points: <strong id="dronesVal">8500</strong></span>
+            <input type="range" id="dronesInput" name="drones" min="3000" max="14000" step="500" value="8500" />
+          </label>
+          <label class="field">
+            <span>Background Mode</span>
+            <select id="bgSelect" name="bg">
+              <option value="auto" selected>Auto Cutout</option>
+              <option value="keep">Keep Full Photo</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Contrast Cut: <strong id="cutVal">16%</strong></span>
+            <input type="range" id="cutInput" name="dark_cut" min="0" max="50" step="2" value="16" />
+          </label>
+          <label class="field">
+            <span>Background Music (optional)</span>
+            <input type="file" id="musicInput" accept="audio/*" style="font-size:0.78rem; color:#c5cbe3;" />
+          </label>
+          <label class="check-row full">
+            <input type="checkbox" id="invertInput" name="invert" />
+            <span>Invert brightness (for bright backgrounds / dark subjects)</span>
+          </label>
+        </div>
+
+        <button type="submit" class="primary-btn" id="submitBtn">Upload &amp; Run Animation</button>
+      </form>
+
+      <div class="loader-box" id="loaderBox">
+        <div class="spinner"></div>
+        <div class="loader-text" id="loaderText">Processing photo...</div>
+      </div>
+
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="stage-card" id="stageCard">
+      <div class="stage-wrap" id="stageWrap">
+        <canvas id="animCanvas"></canvas>
+        <div class="stage-loader" id="stageLoader">
+          <div class="spinner"></div>
+          <div class="loader-text" id="stageLoaderText">Processing photo &amp; building light portrait...</div>
+        </div>
+        <div class="hud-top">
+          <div class="hud-left">
+            <button type="button" class="back-btn" id="backBtn">&larr; Upload Another</button>
+            <div class="badge" id="phaseBadge">Launching</div>
+          </div>
+          <div class="badge" id="resBadge">HD 60 FPS</div>
+        </div>
+        <div class="fs-overlay-controls">
+          <button type="button" class="ctrl-btn" id="fsPauseBtn">Pause</button>
+          <button type="button" class="ctrl-btn" id="fsRestartBtn">Restart</button>
+          <button type="button" class="ctrl-btn" id="fsFireworkBtn">Firework</button>
+          <button type="button" class="ctrl-btn" id="fsSnapBtn">Snapshot</button>
+          <button type="button" class="ctrl-btn" id="fsExitBtn">Exit Fullscreen</button>
+        </div>
+      </div>
+
+      <div class="timeline-row">
+        <span id="timeLabel">0.0s</span>
+        <input type="range" id="timeSlider" min="0" max="28" step="0.1" value="0" />
+        <button type="button" class="ctrl-btn" data-jump="0">Launch</button>
+        <button type="button" class="ctrl-btn" data-jump="3.5">Vortex</button>
+        <button type="button" class="ctrl-btn" data-jump="9.8">Sphere</button>
+        <button type="button" class="ctrl-btn" data-jump="18.5">Portrait</button>
+      </div>
+
+      <div class="controls">
+        <button type="button" class="ctrl-btn" id="pauseBtn">Pause (Space)</button>
+        <button type="button" class="ctrl-btn" id="restartBtn">Restart (R)</button>
+        <button type="button" class="ctrl-btn" id="fireworkBtn">Launch Firework</button>
+        <button type="button" class="ctrl-btn" id="resetViewBtn">Reset Tilt</button>
+        <button type="button" class="ctrl-btn" id="snapBtn">Save PNG (S)</button>
+        <select id="speedSelect" class="ctrl-select" title="Playback Speed">
+          <option value="0.5">0.5x Speed</option>
+          <option value="1" selected>1x Speed</option>
+          <option value="1.5">1.5x Speed</option>
+          <option value="2">2x Speed</option>
+        </select>
+        <button type="button" class="ctrl-btn" id="fullBtn">Fullscreen (F)</button>
+      </div>
+      <div class="hint">Drag on canvas to tilt 3D view &bull; Click canvas to launch fireworks &bull; Press F for Fullscreen</div>
+    </div>
+  </div>
+
+  <audio id="bgAudio" loop></audio>
+
+  <script>
+    const form = document.getElementById("uploadForm");
+    const input = document.getElementById("photoInput");
+    const dropArea = document.getElementById("dropArea");
+    const fileNameEl = document.getElementById("fileName");
+    const previewWrap = document.getElementById("previewWrap");
+    const previewImg = document.getElementById("previewImg");
+    const dronesInput = document.getElementById("dronesInput");
+    const dronesVal = document.getElementById("dronesVal");
+    const cutInput = document.getElementById("cutInput");
+    const cutVal = document.getElementById("cutVal");
+    const musicInput = document.getElementById("musicInput");
+    const bgAudio = document.getElementById("bgAudio");
+    const submitBtn = document.getElementById("submitBtn");
+    const loaderBox = document.getElementById("loaderBox");
+    const loaderText = document.getElementById("loaderText");
+    const statusEl = document.getElementById("status");
+
+    const stageCard = document.getElementById("stageCard");
+    const stageWrap = document.getElementById("stageWrap");
+    const stageLoader = document.getElementById("stageLoader");
+    const stageLoaderText = document.getElementById("stageLoaderText");
+    const backBtn = document.getElementById("backBtn");
+    const canvas = document.getElementById("animCanvas");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const phaseBadge = document.getElementById("phaseBadge");
+    const resBadge = document.getElementById("resBadge");
+    const timeLabel = document.getElementById("timeLabel");
+    const timeSlider = document.getElementById("timeSlider");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const fsPauseBtn = document.getElementById("fsPauseBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const fsRestartBtn = document.getElementById("fsRestartBtn");
+    const fireworkBtn = document.getElementById("fireworkBtn");
+    const fsFireworkBtn = document.getElementById("fsFireworkBtn");
+    const resetViewBtn = document.getElementById("resetViewBtn");
+    const snapBtn = document.getElementById("snapBtn");
+    const fsSnapBtn = document.getElementById("fsSnapBtn");
+    const speedSelect = document.getElementById("speedSelect");
+    const fullBtn = document.getElementById("fullBtn");
+    const fsExitBtn = document.getElementById("fsExitBtn");
+
+    let selectedFile = null;
+    let hasAudio = false;
+
+    dronesInput.addEventListener("input", () => { dronesVal.textContent = dronesInput.value; });
+    cutInput.addEventListener("input", () => { cutVal.textContent = cutInput.value + "%"; });
+
+    musicInput.addEventListener("change", () => {
+      const f = musicInput.files[0];
+      if (!f) {
+        hasAudio = false;
+        bgAudio.pause();
+        bgAudio.removeAttribute("src");
+        return;
+      }
+      bgAudio.src = URL.createObjectURL(f);
+      hasAudio = true;
+      if (state.active && !state.paused) {
+        bgAudio.play().catch(() => {});
+      }
+    });
+
+    function setLoading(active, text = "") {
+      submitBtn.disabled = active;
+      loaderBox.classList.toggle("active", active);
+      if (text) loaderText.textContent = text;
+    }
+
+    function showSelected(file) {
+      if (!file) return;
+      selectedFile = file;
+      fileNameEl.textContent = file.name;
+      previewImg.src = URL.createObjectURL(file);
+      previewWrap.style.display = "block";
+      statusEl.textContent = "";
+      statusEl.className = "status";
+    }
+
+    input.addEventListener("change", () => showSelected(input.files[0]));
+    dropArea.addEventListener("dragover", (e) => { e.preventDefault(); dropArea.classList.add("dragover"); });
+    dropArea.addEventListener("dragleave", () => dropArea.classList.remove("dragover"));
+    dropArea.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropArea.classList.remove("dragover");
+      if (e.dataTransfer.files.length) showSelected(e.dataTransfer.files[0]);
+    });
+
+    // -------------------------------------------------------------------------
+    // Native HD / Fullscreen 60 FPS Canvas Renderer
+    // -------------------------------------------------------------------------
+    const offBg = document.createElement("canvas");
+    const offSky = document.createElement("canvas");
+    const offDot = document.createElement("canvas");
+    const offTrail = document.createElement("canvas");
+    const offBloom1 = document.createElement("canvas");
+    const offBloom2 = document.createElement("canvas");
+
+    let bgCtx = offBg.getContext("2d");
+    let skyCtx = offSky.getContext("2d");
+    let dotCtx = offDot.getContext("2d");
+    let trailCtx = offTrail.getContext("2d");
+    let bloom1Ctx = offBloom1.getContext("2d");
+    let bloom2Ctx = offBloom2.getContext("2d");
+
+    function mulberry32(a) {
+      return function () {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function randn(rng) {
+      const u1 = Math.max(1e-7, rng());
+      const u2 = rng();
+      return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    }
+
+    function sstep(x) {
+      const c = x < 0 ? 0 : x > 1 ? 1 : x;
+      return c * c * c * (c * (c * 6 - 15) + 10);
+    }
+
+    function hsvToRgb(h, s, v) {
+      const h6 = ((h % 1) + 1) % 1 * 6;
+      const i = Math.floor(h6) % 6;
+      const f = h6 - Math.floor(h6);
+      const p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
+      const lut = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]];
+      return lut[i];
+    }
+
+    const PALETTE = [
+      [255, 90, 160], [255, 210, 80], [90, 255, 160],
+      [80, 200, 255], [190, 110, 255], [255, 140, 60], [255, 255, 255]
+    ];
+
+    const state = {
+      active: false,
+      paused: false,
+      speed: 1.0,
+      t: 0,
+      lastFrameTs: 0,
+      userYaw: 0,
+      userPitch: 0,
+      dragging: false,
+      dragMoved: false,
+      dragX: 0,
+      dragY: 0,
+      W: 1280,
+      H: 720,
+      U: 720,
+      cfg: null,
+      N: 0,
+      face: null,
+      faceCol: null,
+      faceBri: null,
+      sph: null,
+      ground: null,
+      vR: null,
+      vTh: null,
+      vY: null,
+      phase: null,
+      delayLaunch: null,
+      delaySphere: null,
+      delayFace: null,
+      arcLaunch: null,
+      arcSphere: null,
+      arcFace: null,
+      swarmCol: null,
+      pxBuf: null,
+      pyBuf: null,
+      pzBuf: null,
+      prBuf: null,
+      pgBuf: null,
+      pbBuf: null,
+      orderBuf: null,
+      stars: [],
+      fw: [],
+      nextFwT: 7.0,
+      rngFw: mulberry32(8),
+    };
+
+    function rebuildStageBuffers() {
+      const rect = stageWrap.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = Math.max(640, Math.round(rect.width * dpr));
+      const H = Math.max(360, Math.round(rect.height * dpr));
+      if (W === state.W && H === state.H && offBg.width === W) return;
+
+      state.W = W;
+      state.H = H;
+      state.U = Math.min(W, H * 9 / 16);
+
+      canvas.width = W;
+      canvas.height = H;
+      offBg.width = offSky.width = offDot.width = offTrail.width = W;
+      offBg.height = offSky.height = offDot.height = offTrail.height = H;
+      offBloom1.width = Math.max(2, Math.floor(W / 5));
+      offBloom1.height = Math.max(2, Math.floor(H / 5));
+      offBloom2.width = Math.max(2, Math.floor(W / 14));
+      offBloom2.height = Math.max(2, Math.floor(H / 14));
+
+      resBadge.textContent = `${W}x${H} @ 60 FPS`;
+
+      // Night sky gradient + radial vignette
+      const grad = bgCtx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0.0, "rgb(3, 4, 12)");
+      grad.addColorStop(0.6, "rgb(8, 7, 24)");
+      grad.addColorStop(1.0, "rgb(34, 14, 58)");
+      bgCtx.fillStyle = grad;
+      bgCtx.fillRect(0, 0, W, H);
+
+      const rad = Math.hypot(W, H) * 0.52;
+      const vig = bgCtx.createRadialGradient(W * 0.5, H * 0.5, rad * 0.45, W * 0.5, H * 0.5, rad);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, "rgba(0,0,0,0.42)");
+      bgCtx.fillStyle = vig;
+      bgCtx.fillRect(0, 0, W, H);
+
+      // City skyline
+      const rng = mulberry32(77);
+      skyCtx.clearRect(0, 0, W, H);
+      let x = 0;
+      const base = Math.floor(H * 0.965);
+      while (x < W) {
+        const bw = Math.floor((0.035 + rng() * 0.055) * W);
+        const bh = Math.floor((0.012 + rng() * 0.043) * H);
+        skyCtx.fillStyle = "rgb(2, 2, 6)";
+        skyCtx.fillRect(x, base - bh, bw, H - base + bh);
+        const stepY = Math.max(6, Math.floor(H * 0.008));
+        const stepX = Math.max(6, Math.floor(W * 0.012));
+        const winSize = Math.max(1.5, W / 360);
+        skyCtx.fillStyle = "rgba(255, 200, 120, 0.75)";
+        for (let wy = base - bh + 6; wy < base - 4; wy += stepY) {
+          for (let wx = x + 4; wx < x + bw - 4; wx += stepX) {
+            if (rng() < 0.12) skyCtx.fillRect(wx, wy, winSize, winSize);
+          }
+        }
+        x += bw + Math.floor(rng() * 0.01 * W);
+      }
+      skyCtx.fillStyle = "rgb(2, 2, 6)";
+      skyCtx.fillRect(0, base + Math.floor(H * 0.012), W, H);
+
+      // Twinkling stars
+      const starCount = Math.floor((W * H) / 5200);
+      state.stars = [];
+      for (let i = 0; i < starCount; i++) {
+        state.stars.push({
+          x: 2 + rng() * (W - 4),
+          y: 2 + rng() * (H * 0.78 - 2),
+          b: 25 + rng() * 95,
+          t: rng() * 6.28,
+          r: Math.max(1, W / 1100),
+        });
+      }
+    }
+
+    new ResizeObserver(() => rebuildStageBuffers()).observe(stageWrap);
+
+    function initShowData(data) {
+      const N = data.count;
+      state.N = N;
+      state.cfg = data.config;
+      state.face = new Float32Array(data.pts);
+      state.faceCol = new Float32Array(N * 3);
+      for (let i = 0; i < N * 3; i++) state.faceCol[i] = data.col[i] / 255;
+      state.faceBri = new Float32Array(data.bri);
+
+      // Build ordered Fibonacci sphere matching Python band ordering
+      const nb = Math.max(20, Math.floor(Math.sqrt(N) * 0.8));
+      const tmp = new Array(N);
+      for (let i = 0; i < N; i++) {
+        const idx = i + 0.5;
+        const phi = Math.acos(1 - (2 * idx) / N);
+        const th = Math.PI * (1 + Math.sqrt(5)) * idx;
+        const sx = Math.sin(phi) * Math.cos(th);
+        const sy = Math.cos(phi);
+        const sz = Math.sin(phi) * Math.sin(th);
+        const sband = Math.floor(((1 - sy) / 2) * (nb - 1e-3));
+        const az = Math.atan2(sx, sz);
+        tmp[i] = { sx, sy, sz, sband, az };
+      }
+      tmp.sort((a, b) => (a.sband - b.sband) || (a.az - b.az));
+      state.sph = new Float32Array(N * 3);
+      for (let i = 0; i < N; i++) {
+        state.sph[i * 3] = tmp[i].sx;
+        state.sph[i * 3 + 1] = tmp[i].sy;
+        state.sph[i * 3 + 2] = tmp[i].sz;
+      }
+
+      const rng = mulberry32(7);
+      state.ground = new Float32Array(N * 3);
+      state.vR = new Float32Array(N);
+      state.vTh = new Float32Array(N);
+      state.vY = new Float32Array(N);
+      state.phase = new Float32Array(N);
+      state.delayLaunch = new Float32Array(N);
+      state.delaySphere = new Float32Array(N);
+      state.delayFace = new Float32Array(N);
+      state.arcLaunch = new Float32Array(N * 3);
+      state.arcSphere = new Float32Array(N * 3);
+      state.arcFace = new Float32Array(N * 3);
+      state.swarmCol = new Float32Array(N * 3);
+
+      let yMin = Infinity, yMax = -Infinity;
+      for (let i = 0; i < N; i++) {
+        const fy = state.face[i * 3 + 1];
+        if (fy < yMin) yMin = fy;
+        if (fy > yMax) yMax = fy;
+      }
+      const ySpan = yMax - yMin + 1e-6;
+
+      for (let i = 0; i < N; i++) {
+        const i3 = i * 3;
+        state.ground[i3] = (rng() - 0.5);
+        state.ground[i3 + 1] = -0.80 + rng() * 0.02;
+        state.ground[i3 + 2] = -0.25 + rng() * 0.75;
+
+        let dx = randn(rng), dy = randn(rng), dz = randn(rng);
+        const len = Math.hypot(dx, dy, dz) || 1;
+        const rad = Math.cbrt(rng());
+        const vx = (dx / len) * rad * 0.52;
+        const vy = (dy / len) * rad * 0.50;
+        const vz = (dz / len) * rad * 0.36;
+        state.vR[i] = Math.hypot(vx, vz);
+        state.vTh[i] = Math.atan2(vz, vx);
+        state.vY[i] = vy;
+
+        state.phase[i] = rng() * Math.PI * 2;
+        state.delayLaunch[i] = rng();
+        state.delaySphere[i] = rng();
+        const ynorm = (yMax - state.face[i3 + 1]) / ySpan;
+        state.delayFace[i] = 0.72 * ynorm + 0.28 * rng();
+
+        for (let k = 0; k < 3; k++) {
+          state.arcLaunch[i3 + k] = randn(rng) * 0.05;
+          state.arcSphere[i3 + k] = randn(rng) * 0.18;
+          state.arcFace[i3 + k] = randn(rng) * 0.22;
+        }
+
+        const rgb = hsvToRgb(rng(), 0.38, 1.0);
+        if (rng() < 0.4) {
+          state.swarmCol[i3] = 0.80;
+          state.swarmCol[i3 + 1] = 0.90;
+          state.swarmCol[i3 + 2] = 1.0;
+        } else {
+          state.swarmCol[i3] = rgb[0];
+          state.swarmCol[i3 + 1] = rgb[1];
+          state.swarmCol[i3 + 2] = rgb[2];
+        }
+      }
+
+      state.pxBuf = new Float32Array(N);
+      state.pyBuf = new Float32Array(N);
+      state.pzBuf = new Float32Array(N);
+      state.prBuf = new Uint8Array(N);
+      state.pgBuf = new Uint8Array(N);
+      state.pbBuf = new Uint8Array(N);
+      state.orderBuf = new Int32Array(N);
+      for (let i = 0; i < N; i++) state.orderBuf[i] = i;
+
+      resetAnimation();
+    }
+
+    function spawnFirework(fxNorm = null, fyNorm = null) {
+      const r = state.rngFw;
+      const W = state.W, H = state.H, U = state.U;
+      let fx = fxNorm;
+      let fy = fyNorm;
+      if (fx === null || fy === null) {
+        const zone = r();
+        fx = zone < 0.38 ? 0.08 + r() * 0.22 : zone < 0.76 ? 0.70 + r() * 0.22 : 0.30 + r() * 0.40;
+        fy = (fx > 0.30 && fx < 0.70) ? (0.07 + r() * 0.13) : (0.08 + r() * 0.34);
+      }
+      const cx = fx * W, cy = fy * H;
+      const kinds = ["peony", "ring", "willow", "peony"];
+      const kind = kinds[Math.floor(r() * kinds.length)];
+      const col = PALETTE[Math.floor(r() * (PALETTE.length - 1))];
+      const s0 = U * (0.17 + r() * 0.09);
+
+      if (kind === "ring") {
+        const n = 110, tilt = 0.35 + r() * 0.65;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          state.fw.push({ x: cx, y: cy, vx: Math.cos(a) * s0, vy: Math.sin(a) * s0 * tilt, life: 1.5, max: 1.5, g: U * 0.05, r: col[0], gC: col[1], b: col[2] });
+        }
+      } else if (kind === "willow") {
+        const n = 170;
+        for (let i = 0; i < n; i++) {
+          const a = r() * Math.PI * 2, sp = s0 * (0.3 + r() * 0.7);
+          const life = 2.2 + r() * 1.2;
+          state.fw.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life, max: life, g: U * 0.16, r: 255, gC: 199, b: 89 });
+        }
+      } else {
+        const n = 230;
+        for (let i = 0; i < n; i++) {
+          const a = r() * Math.PI * 2, sp = s0 * (0.82 + r() * 0.18);
+          const life = 1.4 + r() * 0.7;
+          const white = r() < 0.25;
+          state.fw.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life, max: life, g: U * 0.07, r: white ? 255 : col[0], gC: white ? 255 : col[1], b: white ? 255 : col[2] });
+        }
+      }
+    }
+
+    function resetAnimation(seekTime = 0) {
+      state.t = seekTime;
+      state.paused = false;
+      state.fw = [];
+      state.nextFwT = Math.max(state.cfg ? state.cfg.FIREWORK_START : 7.0, seekTime + 0.1);
+      if (trailCtx) trailCtx.clearRect(0, 0, state.W, state.H);
+      pauseBtn.textContent = "Pause (Space)";
+      fsPauseBtn.textContent = "Pause";
+      if (hasAudio && seekTime === 0) {
+        bgAudio.currentTime = 0;
+        bgAudio.play().catch(() => {});
+      }
+    }
+
+    function getPhaseName(t) {
+      const c = state.cfg;
+      if (t < c.T_LAUNCH) return "Launching";
+      if (t < c.T_SPHERE_START) return "Swarm Vortex";
+      if (t < c.T_SPHERE_FORMED) return "Forming Sphere";
+      if (t < c.T_FACE_START) return "Glowing Sphere";
+      if (t < c.T_FACE_FORMED) return "Morphing to Portrait";
+      return "Portrait Showcase";
+    }
+
+    function renderFrame(ts) {
+      if (!state.active) return;
+      requestAnimationFrame(renderFrame);
+
+      const rawDt = state.lastFrameTs ? Math.min((ts - state.lastFrameTs) / 1000, 0.05) : 1 / 60;
+      state.lastFrameTs = ts;
+      const dt = state.paused ? 0 : rawDt * state.speed;
+      state.t += dt;
+
+      const t = state.t;
+      const c = state.cfg;
+      const N = state.N;
+      const W = state.W, H = state.H, U = state.U;
+
+      phaseBadge.textContent = getPhaseName(t);
+      timeLabel.textContent = t.toFixed(1) + "s";
+      if (t <= 28) timeSlider.value = t.toFixed(1);
+
+      // Camera sway + interactive tilt
+      const sway = sstep((t - c.T_FACE_START - 1.5) / 4.0);
+      const yaw = 0.17 * Math.sin(0.55 * (t - c.T_FACE_START)) * sway + 0.05 * Math.sin(0.4 * t) + state.userYaw;
+      const pitch = 0.04 * Math.sin(0.43 * t) * sway + state.userPitch;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+
+      const sphR = 0.355 * (1 + 0.012 * Math.sin(2.2 * t));
+      const sphA = 0.75 * t, sphTl = 0.32;
+      const ca = Math.cos(sphA), sa = Math.sin(sphA), ct = Math.cos(sphTl), st = Math.sin(sphTl);
+      const vCx = 0.12 * Math.sin(0.5 * t), vCy = 0.06 * Math.sin(0.37 * t) + 0.02;
+
+      const ww = sstep((t - 7.5) / 2.5);
+      const tw = sstep((t - c.T_FACE_START - 1.0) / (c.T_FACE_FORMED - c.T_FACE_START));
+      const launchFade = Math.min(1, Math.max(0, t / 0.6));
+      const shimmerActive = t > c.T_FACE_FORMED;
+      const wyShimmer = 0.75 - ((t - c.T_FACE_FORMED) % 5.5) * 0.42;
+
+      const uLaunch = t / c.T_LAUNCH;
+      const uSphere = (t - c.T_SPHERE_START) / (c.T_SPHERE_FORMED - c.T_SPHERE_START);
+      const uFace = (t - c.T_FACE_START) / (c.T_FACE_FORMED - c.T_FACE_START);
+      const mode = t < c.T_LAUNCH ? 0 : t < c.T_SPHERE_START ? 1 : t < c.T_SPHERE_FORMED ? 2 : t < c.T_FACE_START ? 3 : t < c.T_FACE_FORMED ? 4 : 5;
+
+      const pxB = state.pxBuf, pyB = state.pyBuf, pzB = state.pzBuf;
+      const prB = state.prBuf, pgB = state.pgBuf, pbB = state.pbBuf;
+      const warm = c.WARM;
+
+      for (let i = 0; i < N; i++) {
+        const i3 = i * 3;
+        const ph = state.phase[i];
+        let x, y, z;
+
+        const vxFn = () => {
+          const vr = state.vR[i];
+          const th = state.vTh[i] + (0.55 / (0.22 + vr)) * t;
+          return [vr * Math.cos(th) + vCx, state.vY[i] + 0.04 * Math.sin(1.7 * t + ph) + vCy, vr * Math.sin(th)];
+        };
+        const sphFn = () => {
+          const sx0 = state.sph[i3], sy0 = state.sph[i3 + 1], sz0 = state.sph[i3 + 2];
+          const rx = sx0 * ca + sz0 * sa, rz = -sx0 * sa + sz0 * ca;
+          return [rx * sphR, (sy0 * ct - rz * st) * sphR + 0.03, (sy0 * st + rz * ct) * sphR];
+        };
+
+        if (mode === 0) {
+          const e = sstep((uLaunch - state.delayLaunch[i] * 0.7) / 0.3);
+          const v = vxFn();
+          const arc = Math.sin(Math.PI * e);
+          x = state.ground[i3] + (v[0] - state.ground[i3]) * e + state.arcLaunch[i3] * arc;
+          y = state.ground[i3 + 1] + (v[1] - state.ground[i3 + 1]) * e + state.arcLaunch[i3 + 1] * arc;
+          z = state.ground[i3 + 2] + (v[2] - state.ground[i3 + 2]) * e + state.arcLaunch[i3 + 2] * arc;
+        } else if (mode === 1) {
+          const v = vxFn();
+          x = v[0]; y = v[1]; z = v[2];
+        } else if (mode === 2) {
+          const e = sstep((uSphere - state.delaySphere[i] * 0.6) / 0.4);
+          const v = vxFn(), s = sphFn();
+          const arc = Math.sin(Math.PI * e);
+          x = v[0] + (s[0] - v[0]) * e + state.arcSphere[i3] * arc;
+          y = v[1] + (s[1] - v[1]) * e + state.arcSphere[i3 + 1] * arc;
+          z = v[2] + (s[2] - v[2]) * e + state.arcSphere[i3 + 2] * arc;
+        } else if (mode === 3) {
+          const s = sphFn();
+          x = s[0]; y = s[1]; z = s[2];
+        } else if (mode === 4) {
+          const e = sstep((uFace - state.delayFace[i] * 0.65) / 0.35);
+          const s = sphFn();
+          const arc = Math.sin(Math.PI * e);
+          x = s[0] + (state.face[i3] - s[0]) * e + state.arcFace[i3] * arc;
+          y = s[1] + (state.face[i3 + 1] - s[1]) * e + state.arcFace[i3 + 1] * arc;
+          z = s[2] + (state.face[i3 + 2] - s[2]) * e + state.arcFace[i3 + 2] * arc;
+        } else {
+          x = state.face[i3] + 0.0015 * Math.sin(2 * t + ph);
+          y = state.face[i3 + 1] + 0.0015 * Math.cos(2.3 * t + ph * 2);
+          z = state.face[i3 + 2];
+        }
+
+        const worldY = y;
+        const rx = x * cy + z * sy;
+        const rz0 = -x * sy + z * cy;
+        const ry = y * cp - rz0 * sp;
+        const rz = y * sp + rz0 * cp;
+        const k = c.CAM_D / (c.CAM_D + rz);
+
+        pxB[i] = W * 0.5 + rx * k * U;
+        pyB[i] = H * 0.47 - ry * k * U;
+        pzB[i] = rz;
+
+        const sr = state.swarmCol[i3], sg = state.swarmCol[i3 + 1], sb = state.swarmCol[i3 + 2];
+        let cr = sr + (warm[0] - sr) * ww;
+        let cg = sg + (warm[1] - sg) * ww;
+        let cb = sb + (warm[2] - sb) * ww;
+        cr += (state.faceCol[i3] - cr) * tw;
+        cg += (state.faceCol[i3 + 1] - cg) * tw;
+        cb += (state.faceCol[i3 + 2] - cb) * tw;
+
+        let bri = (1.0 + (state.faceBri[i] - 1.0) * tw) * (0.86 + 0.14 * Math.sin(t * 6.0 + ph * 3));
+        const depthDim = 1 - 0.40 * Math.min(1, Math.max(0, (rz + 0.4) / 0.8));
+        bri *= depthDim * launchFade;
+        if (shimmerActive) {
+          const dwy = (worldY - wyShimmer) / 0.09;
+          bri *= 1 + 0.32 * Math.exp(-dwy * dwy);
+        }
+
+        prB[i] = Math.min(255, Math.max(0, (cr * bri * 255) | 0));
+        pgB[i] = Math.min(255, Math.max(0, (cg * bri * 255) | 0));
+        pbB[i] = Math.min(255, Math.max(0, (cb * bri * 255) | 0));
+      }
+
+      // Sort far-to-near so nearer points render cleanly on top (matches Python argsort(-z))
+      const order = state.orderBuf;
+      order.sort((a, b) => pzB[b] - pzB[a]);
+
+      // Draw crisp integer-snapped dots onto offDot (matches Pygame stamp() pixel-for-pixel)
+      dotCtx.clearRect(0, 0, W, H);
+      const rCore = Math.max(1, Math.round((U / 720) * 1.1));
+      const span = rCore * 2 + 1;
+
+      for (let idx = 0; idx < N; idx++) {
+        const i = order[idx];
+        const ix = pxB[i] | 0, iy = pyB[i] | 0;
+        if (ix < rCore || ix >= W - rCore || iy < rCore || iy >= H - rCore) continue;
+        const r = prB[i], g = pgB[i], b = pbB[i];
+        if ((r | g | b) === 0) continue;
+
+        const hr = (r * 0.45) | 0, hg = (g * 0.45) | 0, hb = (b * 0.45) | 0;
+        if (hr | hg | hb) {
+          dotCtx.fillStyle = `rgb(${hr},${hg},${hb})`;
+          dotCtx.fillRect(ix - rCore, iy, span, 1);
+          dotCtx.fillRect(ix, iy - rCore, 1, span);
+        }
+        dotCtx.fillStyle = `rgb(${r},${g},${b})`;
+        dotCtx.fillRect(ix, iy, 1, 1);
+      }
+
+      // Update & draw fireworks
+      while (t >= state.nextFwT && !state.paused) {
+        spawnFirework();
+        state.nextFwT += t < c.T_FACE_FORMED ? (0.7 + state.rngFw() * 1.0) : (0.9 + state.rngFw() * 1.0);
+      }
+      if (state.fw.length) {
+        const drag = Math.exp(-1.7 * dt);
+        const alive = [];
+        for (let i = 0; i < state.fw.length; i++) {
+          const p = state.fw[i];
+          if (dt > 0) {
+            p.vx *= drag;
+            p.vy = p.vy * drag + p.g * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.life -= dt;
+          }
+          if (p.life > 0) {
+            alive.push(p);
+            const f = Math.pow(Math.min(1, p.life / p.max), 0.6) * (0.75 + 0.25 * state.rngFw());
+            const rr = (p.r * f) | 0, gg = (p.gC * f) | 0, bb = (p.b * f) | 0;
+            dotCtx.fillStyle = `rgb(${rr},${gg},${bb})`;
+            dotCtx.fillRect(p.x - rCore * 0.6, p.y - rCore * 0.6, rCore * 1.2, rCore * 1.2);
+          }
+        }
+        state.fw = alive;
+      }
+
+      // Fade trails and overlay new dots with source-over (no additive washout)
+      trailCtx.globalCompositeOperation = "destination-out";
+      trailCtx.fillStyle = "rgba(0,0,0,0.32)";
+      trailCtx.fillRect(0, 0, W, H);
+      trailCtx.globalCompositeOperation = "source-over";
+      trailCtx.drawImage(offDot, 0, 0);
+
+      // Final composition with crisp dots + subtle 2-pass bloom
+      ctx.globalCompositeOperation = "source-over";
+      ctx.drawImage(offBg, 0, 0);
+
+      // Twinkling stars
+      for (let i = 0; i < state.stars.length; i++) {
+        const s = state.stars[i];
+        const sb = (0.55 + 0.45 * Math.sin(t * 2.0 + s.t)) * s.b;
+        const v = Math.min(255, sb | 0);
+        ctx.fillStyle = `rgb(${v},${v},${Math.min(255, (v * 1.1) | 0)})`;
+        ctx.fillRect(s.x, s.y, s.r, s.r);
+      }
+
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(offTrail, 0, 0);
+
+      bloom1Ctx.clearRect(0, 0, offBloom1.width, offBloom1.height);
+      bloom1Ctx.drawImage(offTrail, 0, 0, offBloom1.width, offBloom1.height);
+      bloom2Ctx.clearRect(0, 0, offBloom2.width, offBloom2.height);
+      bloom2Ctx.drawImage(offBloom1, 0, 0, offBloom2.width, offBloom2.height);
+
+      ctx.globalAlpha = 0.34;
+      ctx.drawImage(offBloom1, 0, 0, W, H);
+      ctx.globalAlpha = 0.40;
+      ctx.drawImage(offBloom2, 0, 0, W, H);
+      ctx.globalAlpha = 1.0;
+
+      ctx.globalCompositeOperation = "source-over";
+      ctx.drawImage(offSky, 0, 0);
+    }
+
+    // -------------------------------------------------------------------------
+    // Controls & Interactivity
+    // -------------------------------------------------------------------------
+    function togglePause() {
+      if (!state.active) return;
+      state.paused = !state.paused;
+      pauseBtn.textContent = state.paused ? "Resume (Space)" : "Pause (Space)";
+      fsPauseBtn.textContent = state.paused ? "Resume" : "Pause";
+      if (hasAudio) {
+        if (state.paused) bgAudio.pause();
+        else bgAudio.play().catch(() => {});
+      }
+    }
+
+    function saveSnapshot() {
+      if (!state.active) return;
+      const a = document.createElement("a");
+      a.download = `face_animation_${state.W}x${state.H}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    }
+
+    function toggleFullscreen() {
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      } else {
+        stageWrap.requestFullscreen().catch(() => {});
+      }
+    }
+
+    pauseBtn.addEventListener("click", togglePause);
+    fsPauseBtn.addEventListener("click", togglePause);
+    restartBtn.addEventListener("click", () => resetAnimation(0));
+    fsRestartBtn.addEventListener("click", () => resetAnimation(0));
+    fireworkBtn.addEventListener("click", () => spawnFirework());
+    fsFireworkBtn.addEventListener("click", () => spawnFirework());
+    resetViewBtn.addEventListener("click", () => { state.userYaw = 0; state.userPitch = 0; });
+    snapBtn.addEventListener("click", saveSnapshot);
+    fsSnapBtn.addEventListener("click", saveSnapshot);
+    fullBtn.addEventListener("click", toggleFullscreen);
+    fsExitBtn.addEventListener("click", () => document.exitFullscreen().catch(() => {}));
+
+    speedSelect.addEventListener("change", () => {
+      state.speed = parseFloat(speedSelect.value) || 1.0;
+    });
+
+    timeSlider.addEventListener("input", () => {
+      if (!state.active) return;
+      const val = parseFloat(timeSlider.value) || 0;
+      state.t = val;
+      state.fw = [];
+      state.nextFwT = Math.max(state.cfg.FIREWORK_START, val + 0.2);
+      trailCtx.clearRect(0, 0, state.W, state.H);
+    });
+
+    document.querySelectorAll("[data-jump]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!state.active) return;
+        const val = parseFloat(btn.getAttribute("data-jump")) || 0;
+        resetAnimation(val);
+      });
+    });
+
+    // Drag to tilt 3D view + Click to launch firework
+    stageWrap.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button")) return;
+      state.dragging = true;
+      state.dragMoved = false;
+      state.dragX = e.clientX;
+      state.dragY = e.clientY;
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!state.dragging) return;
+      const dx = e.clientX - state.dragX;
+      const dy = e.clientY - state.dragY;
+      if (Math.hypot(dx, dy) > 4) state.dragMoved = true;
+      state.userYaw = Math.max(-0.8, Math.min(0.8, state.userYaw + dx * 0.004));
+      state.userPitch = Math.max(-0.5, Math.min(0.5, state.userPitch + dy * 0.004));
+      state.dragX = e.clientX;
+      state.dragY = e.clientY;
+    });
+    window.addEventListener("pointerup", (e) => {
+      if (!state.dragging) return;
+      state.dragging = false;
+      if (!state.dragMoved && e.target === canvas) {
+        const rect = canvas.getBoundingClientRect();
+        spawnFirework((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+      }
+    });
+
+    // Auto-hide fullscreen HUD when idle
+    let fsIdleTimer = null;
+    function bumpFsIdle() {
+      stageWrap.classList.remove("idle-fs");
+      clearTimeout(fsIdleTimer);
+      if (document.fullscreenElement) {
+        fsIdleTimer = setTimeout(() => stageWrap.classList.add("idle-fs"), 2200);
+      }
+    }
+    stageWrap.addEventListener("mousemove", bumpFsIdle);
+    document.addEventListener("fullscreenchange", () => {
+      rebuildStageBuffers();
+      bumpFsIdle();
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener("keydown", (e) => {
+      if (!state.active) return;
+      if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+      if (e.code === "Space") { e.preventDefault(); togglePause(); }
+      else if (e.key === "r" || e.key === "R") resetAnimation(0);
+      else if (e.key === "f" || e.key === "F") toggleFullscreen();
+      else if (e.key === "s" || e.key === "S") saveSnapshot();
+    });
+
+    function openVideoScreen(loadingText = "") {
+      document.body.classList.add("video-mode");
+      stageCard.classList.add("active");
+      if (loadingText) {
+        stageLoaderText.textContent = loadingText;
+        stageLoader.classList.add("active");
+      } else {
+        stageLoader.classList.remove("active");
+      }
+      rebuildStageBuffers();
+    }
+
+    function closeVideoScreen() {
+      state.active = false;
+      state.paused = false;
+      if (hasAudio) {
+        bgAudio.pause();
+        bgAudio.currentTime = 0;
+      }
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      stageLoader.classList.remove("active");
+      stageCard.classList.remove("active");
+      document.body.classList.remove("video-mode");
+    }
+
+    backBtn.addEventListener("click", closeVideoScreen);
+
+    // Form submit -> switch immediately to video screen (with loading) -> start 60fps canvas animation
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileToUpload = selectedFile || input.files[0];
+      if (!fileToUpload) {
+        statusEl.textContent = "Please choose an image first.";
+        statusEl.className = "status err";
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("photo", fileToUpload, fileToUpload.name);
+      formData.append("text", document.getElementById("textInput").value);
+      formData.append("color", document.getElementById("colorSelect").value);
+      formData.append("drones", dronesInput.value);
+      formData.append("bg", document.getElementById("bgSelect").value);
+      formData.append("dark_cut", cutInput.value);
+      if (document.getElementById("invertInput").checked) formData.append("invert", "1");
+
+      statusEl.textContent = "";
+      statusEl.className = "status";
+      setLoading(true, "Uploading & processing photo...");
+      state.active = false;
+      openVideoScreen("Uploading & building light portrait...");
+
+      try {
+        const res = await fetch("/upload", { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Upload failed");
+        }
+        stageLoader.classList.remove("active");
+        rebuildStageBuffers();
+        state.active = true;
+        state.lastFrameTs = 0;
+        initShowData(data);
+        requestAnimationFrame(renderFrame);
+      } catch (err) {
+        closeVideoScreen();
+        statusEl.textContent = err.message;
+        statusEl.className = "status err";
+      } finally {
+        setLoading(false);
+      }
+    });
+  </script>
+</body>
+</html>

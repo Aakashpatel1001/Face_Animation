@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: face-animation
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py runserver
+    healthCheckPath: /health
