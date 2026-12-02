@@ -1,3 +1,4 @@
+import importlib
 import math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
@@ -101,7 +102,7 @@ def build_portrait(path, target_n, args):
     if args.bg in ("auto", "strong", "ai"):
         try:
             if args.bg == "ai":
-                from rembg import remove  # optional, better results
+                remove = importlib.import_module("rembg").remove  # optional, better results
                 cut = remove(im)
                 mask_img = cut.split()[-1]
             else:
